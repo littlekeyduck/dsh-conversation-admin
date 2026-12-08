@@ -23,6 +23,21 @@
 
 ## 安装
 
+### 方式零：从插件源安装（索引）
+
+DSH 插件市场 → `索引源` → 添加下面这条 URL：
+
+```
+https://raw.githubusercontent.com/littlekeyduck/dsh-conversation-admin/main/index.json
+```
+
+「发现」里就会出现 **对话管理**，安装参数是索引里按 commit 固定好的
+`git+https://github.com/littlekeyduck/dsh-conversation-admin.git#<commit>`，
+以后升级只需在 `index.json` 的 `versions` 里追加新版本条目（旧条目保留）。
+
+`index.json` 是插件市场的 format 1 索引，插件条目只有一条（本插件），字段与
+校验规则见 `@deepseek-ai/dsh-plugin-market-index`。
+
 ### 方式一：作为 bundle 安装（推荐）
 
 在 DSH 里用插件管理器把本仓库的目录作为 bundle 安装：

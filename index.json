@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Littlekeyduck DSH plugins",
+    "zh": "Littlekeyduck 插件源"
+  },
+  "description": {
+    "en": "Conversation management for the DSH Web GUI: permanent deletion with a workspace-grouped panel.",
+    "zh": "DSH Web GUI 的对话管理：永久删除，按工作区分组的批量面板。"
+  },
+  "plugins": [
+    {
+      "name": "@local/dsh-conversation-admin",
+      "title": {
+        "en": "Conversation Admin",
+        "zh": "对话管理"
+      },
+      "description": {
+        "en": "Adds a permanent delete row to a conversation menu and a workspace-grouped deletion panel that also clears projection caches and subagent sessions.",
+        "zh": "在会话菜单中加入永久删除，并提供按工作区分组的删除面板，同时清理投影缓存与子代理会话。"
+      },
+      "author": "littlekeyduck",
+      "homepage": "https://github.com/littlekeyduck/dsh-conversation-admin#readme",
+      "repository": {
+        "url": "https://github.com/littlekeyduck/dsh-conversation-admin"
+      },
+      "icon": "icon.svg",
+      "metadata": {
+        "keywords": [
+          "conversation",
+          "session",
+          "delete",
+          "sidebar",
+          "workspace"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.1.0",
+          "publishTimestamp": 1796729841,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/littlekeyduck/dsh-conversation-admin",
+            "commit": "42a90a479b3ebd3c183229878837efe33fe2436d"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2"
+          }
+        }
+      ]
+    }
+  ]
+}
