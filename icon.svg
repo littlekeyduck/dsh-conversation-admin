@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Conversation admin">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#eaf2fb"/>
+  <path d="M14 20a8 8 0 0 1 8-8h20a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8H28l-9 8v-8h-1a4 4 0 0 1-4-4Z"
+        fill="none" stroke="#2477c0" stroke-width="3.4" stroke-linejoin="round"/>
+  <g stroke="#2477c0" stroke-width="3" stroke-linecap="round" fill="none">
+    <path d="M23 21h18"/>
+    <path d="M23 28h18"/>
+    <path d="M29.5 35h5"/>
+  </g>
+  <g transform="translate(36 33)">
+    <rect x="-1.5" y="-9" width="15" height="4.2" rx="2.1" fill="#d9534f"/>
+    <path d="M1.5 -4.8h9l-1 12.2a2.4 2.4 0 0 1-2.4 2.2H4.9a2.4 2.4 0 0 1-2.4-2.2Z"
+          fill="#d9534f"/>
+    <path d="M5.4 -11.8h3.2" stroke="#d9534f" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+</svg>

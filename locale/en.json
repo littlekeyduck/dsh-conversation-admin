@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Conversation Admin",
+    "description": "Adds a permanent Delete conversation row to the sidebar menu plus a workspace-grouped deletion panel, removing each conversation's log, projection cache record, and subagent sessions from disk. Untitled conversations are not listed."
+  }
+}

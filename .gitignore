@@ -1,0 +1,15 @@
+# dependencies
+node_modules/
+
+# logs / caches
+*.log
+.DS_Store
+Thumbs.db
+
+# editor
+.vscode/
+.idea/
+
+# local scratch
+*.bak
+*.tmp

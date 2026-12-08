@@ -1,0 +1,4 @@
+# conversation-admin — one Host row carrying the delete endpoint.
+- insert:
+    - id: conversation-admin
+      name: '@local/dsh-conversation-admin'
