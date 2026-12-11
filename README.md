@@ -51,14 +51,15 @@ https://raw.githubusercontent.com/littlekeyduck/dsh-conversation-admin/main/inde
 > 镜像地址即可：
 >
 > ```
+> https://gh-proxy.com/https://raw.githubusercontent.com/littlekeyduck/dsh-conversation-admin/main/index.json
 > https://ghproxy.net/https://raw.githubusercontent.com/littlekeyduck/dsh-conversation-admin/main/index.json
 > https://gcore.jsdelivr.net/gh/littlekeyduck/dsh-conversation-admin@main/index.json
 > ```
 >
-> `@main` 会被 CDN 缓存几分钟到几小时；要立刻拿到最新版本，把 `@main` 换成具体 commit：
+> 前两条是反代，`gh-proxy.com` 基本实时的；jsDelivr 的 `@main` 会缓存几分钟到几小时。要**立刻**拿到刚推的版本，把 `@main` 换成具体 commit（`@<commit>` 不走分支缓存）：
 >
 > ```
-> https://gcore.jsdelivr.net/gh/littlekeyduck/dsh-conversation-admin@60765dd/index.json
+> https://gcore.jsdelivr.net/gh/littlekeyduck/dsh-conversation-admin@4d01c1a/index.json
 > ```
 
 ### 一个索引放多个插件
