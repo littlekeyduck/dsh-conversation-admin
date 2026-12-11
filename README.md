@@ -44,6 +44,22 @@ https://raw.githubusercontent.com/littlekeyduck/dsh-conversation-admin/main/inde
 `index.json` 是插件市场的 format 1 索引，插件条目只有一条（本插件），字段与
 校验规则见 `@deepseek-ai/dsh-plugin-market-index`。
 
+> **索引读不到时**（典型症状：插件市场里显示「无法读取此索引」）。DSH 主进程用的是
+> Node 的 `fetch`，它对 `raw.githubusercontent.com` 走 IPv4 时会被重置（`ECONNRESET`），
+> 而系统 `curl` 走 IPv6 是通的——所以浏览器/curl 能打开不代表插件市场能读。换下面任意一条
+> 镜像地址即可：
+>
+> ```
+> https://ghproxy.net/https://raw.githubusercontent.com/littlekeyduck/dsh-conversation-admin/main/index.json
+> https://gcore.jsdelivr.net/gh/littlekeyduck/dsh-conversation-admin@main/index.json
+> ```
+>
+> `@main` 会被 CDN 缓存几分钟到几小时；要立刻拿到最新版本，把 `@main` 换成具体 commit：
+>
+> ```
+> https://gcore.jsdelivr.net/gh/littlekeyduck/dsh-conversation-admin@60765dd/index.json
+> ```
+
 ### 方式一：作为 bundle 安装（推荐）
 
 在 DSH 里用插件管理器把本仓库的目录作为 bundle 安装：
