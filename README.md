@@ -30,82 +30,30 @@
 
 ## 安装
 
-### 方式零：从插件源安装（索引）
+### 方式零：从统一插件源安装（索引）
 
-DSH 插件市场 → `索引源` → 添加下面这条 URL：
+本插件和其它 littlekeyduck 插件都收在同一个源里：[`dsh-plugins`](https://github.com/littlekeyduck/dsh-plugins)。
+
+DSH 插件市场 → `索引源` → 添加：
 
 ```
-https://raw.githubusercontent.com/littlekeyduck/dsh-conversation-admin/main/index.json
+https://raw.githubusercontent.com/littlekeyduck/dsh-plugins/main/index.json
 ```
 
-「发现」里就会出现 **对话管理**，安装参数是索引里按 commit 固定好的
-`git+https://github.com/littlekeyduck/dsh-conversation-admin.git#<commit>`，
-以后升级只需在 `index.json` 的 `versions` 里追加新版本条目（旧条目保留）。
+「发现」里就会出现 **对话管理**（以及移动工作区等其它插件），安装参数是索引里按 commit 固定好的
+`git+https://github.com/littlekeyduck/dsh-conversation-admin.git#<commit>`。
 
-`index.json` 是插件市场的 format 1 索引，插件条目只有一条（本插件），字段与
-校验规则见 `@deepseek-ai/dsh-plugin-market-index`。
-
-> **索引读不到时**（典型症状：插件市场里显示「无法读取此索引」）。DSH 主进程用的是
-> Node 的 `fetch`，它对 `raw.githubusercontent.com` 走 IPv4 时会被重置（`ECONNRESET`），
-> 而系统 `curl` 走 IPv6 是通的——所以浏览器/curl 能打开不代表插件市场能读。换下面任意一条
-> 镜像地址即可：
+> 读不到索引时换反代：DSH 主进程用的是 Node 的 `fetch`，访问 `raw.githubusercontent.com` 走 IPv4
+> 会被重置（`ECONNRESET`），浏览器/`curl` 能打开不代表插件市场能读。
 >
 > ```
-> https://gh-proxy.com/https://raw.githubusercontent.com/littlekeyduck/dsh-conversation-admin/main/index.json
-> https://ghproxy.net/https://raw.githubusercontent.com/littlekeyduck/dsh-conversation-admin/main/index.json
-> https://gcore.jsdelivr.net/gh/littlekeyduck/dsh-conversation-admin@main/index.json
-> ```
->
-> 前两条是反代，`gh-proxy.com` 基本实时的；jsDelivr 的 `@main` 会缓存几分钟到几小时。要**立刻**拿到刚推的版本，把 `@main` 换成具体 commit（`@<commit>` 不走分支缓存）：
->
-> ```
-> https://gcore.jsdelivr.net/gh/littlekeyduck/dsh-conversation-admin@4d01c1a/index.json
+> https://gh-proxy.com/https://raw.githubusercontent.com/littlekeyduck/dsh-plugins/main/index.json
+> https://ghproxy.net/https://raw.githubusercontent.com/littlekeyduck/dsh-plugins/main/index.json
+> https://gcore.jsdelivr.net/gh/littlekeyduck/dsh-plugins@main/index.json
 > ```
 
-### 一个索引放多个插件
-
-索引（format 1）本身就是一个**插件清单**：一个 `index.json` 就是插件市场里的一个「源」，`plugins` 数组里放几个对象，那个源下面就显示几个插件。本仓库的 `plugins[]` 现在有两条（对话管理、移动工作区），所以「Littlekeyduck 插件源」下拉里能看到两个。
-
-一条插件的最小形状：
-
-```json
-{
-  "name": "dsh-portable-workspace",          // 必须是合法 npm 包名，且要和包自己的 name 一致
-  "title":    { "zh": "移动工作区", "en": "Portable Workspace" },
-  "description": { "zh": "…", "en": "…" },
-  "author": "littlekeyduck",
-  "homepage": "https://github.com/…",        // 绝对 URL，可带 #readme
-  "repository": { "url": "https://github.com/littlekeyduck/dsh-portable-workspace" },
-  "icon": "https://raw.githubusercontent.com/littlekeyduck/dsh-portable-workspace/main/icon.svg",
-  "metadata": { "keywords": ["dsh", "portable"] },
-  "versions": [
-    {
-      "version": "0.1.19",                    // 精确 SemVer，升序降序都行，校验器会降序排
-      "publishTimestamp": 1796910433,          // Unix 秒
-      "source": {
-        "type": "git",
-        "url": "https://github.com/littlekeyduck/dsh-portable-workspace",
-        "commit": "062403baef7036936f87f20f0abc9eb4091017f4"   // 40 位小写 hex，必填
-      },
-      "engines": { "dsh": ">=0.2.1-rc.5" }     // SemVer range
-    }
-  ]
-}
-```
-
-几个容易踩的点：
-
-- `icon` 用相对路径时是相对**索引 URL** 解析的，两条插件都写 `icon.svg` 会都指到本仓库的图标；跨仓库就写绝对 `https://`。
-- 同一个插件要升级，是在它自己的 `versions` 里**追加**新条目（旧条目保留，装老版本的人还能装），不是新增一条插件。
-- `name` 必须和包 `package.json` 的 `name` 对得上；装的时候市场拼的是 `git+<source.url>#<commit>`（带 `path` 时追加 `#path:`），**这个名字只用于展示与索引**。
-- 字段校验规则见 `@deepseek-ai/dsh-plugin-market-index`，本地可以先跑一遍再推：
-
-```js
-import { parseMarketIndex } from '@deepseek-ai/dsh-plugin-market-index'
-parseMarketIndex(JSON.parse(text), 'https://raw.githubusercontent.com/.../index.json')
-```
-
-- 想在同一个源里加第三个插件：再往 `plugins[]` 里塞一个对象，推上去，市场里点刷新即可。
+索引格式、加新插件 / 发新版本的流程、字段与踩坑点，统一写在
+[`dsh-plugins` 的 README](https://github.com/littlekeyduck/dsh-plugins#readme)。本仓库不再自带 `index.json`。
 
 ### 方式一：作为 bundle 安装（推荐）
 
