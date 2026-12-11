@@ -216,7 +216,7 @@ async function plan(ctx, settings, sessionId) {
 
   const facts = { warm, writer, activity }
   const root = sessionRoot(settings, persistence)
-  const storages = storagesRoot()
+  const storages = storagesRoot(ctx)
 
   const isWarm = id => typeof store?.get === 'function' && store.get(id) !== undefined
   const ids = [sessionId, ...(await descendantIds(ctx, sessionId)).filter(id => !isWarm(id))]
@@ -346,9 +346,23 @@ function sessionRoot(settings, persistence) {
 
 /**
  * The storage stack's root, where the JSON domain backends keep their records.
+ *
+ * `DSH_HOME/storages` is only the default: a profile or a `--patch` overlay can
+ * point the JSON backend somewhere else — a portable workspace does exactly
+ * that. Ask the mounted backend for its own root first, so cache records are
+ * looked for (and removed) where this process actually writes them.
+ *
+ * @param ctx - plugin context carrying the storage hub.
  * @returns an absolute directory.
  */
-function storagesRoot() {
+function storagesRoot(ctx) {
+  try {
+    const backend = typeof ctx?.get === 'function' ? ctx.get('storage.backend.json') : undefined
+    const configured = backend?.root
+    if (typeof configured === 'string' && configured !== '') return configured
+  } catch {
+    // A missing backend keeps the default below.
+  }
   return path.join(dshHome(), 'storages')
 }
 

@@ -23,6 +23,7 @@
 
 ## 更新记录
 
+- **1.1.2** — 修投影缓存根路径：原来固定用 `<DSH_HOME>/storages`，可 `storage-json` 的 root 是可以被 profile / `--patch` 改掉的（便携工作区就是改到盘上）。于是删除时既查不到缓存记录（幽灵对话仍被判 `not-found`），也删不到真正的缓存文件（删完重开对话又回来）。现在先向已挂载的 JSON 后端（`storage.backend.json`）要它的 `root`，拿不到才退回 `<DSH_HOME>/storages`。
 - **1.1.1** — 修「幽灵对话」：磁盘日志目录已经不在（归档后清理、空白会话从未落盘、或日志被外部删掉），但侧栏行与投影缓存记录还在时，旧版后端会以 `404 log-missing` 拒绝，于是这条对话永远删不掉。现在只要还留有投影缓存记录 / snapshot / 驻留会话中的任意一种痕迹就判定为**可删除**，删除时照常清理缓存记录并广播 `api-session/removed`；只有完全无痕迹的 id 才返回 `not-found`。响应里新增 `logMissing` 标记（`units` 为空即说明只剩缓存记录）。
 - **1.1.0** — 按工作区分组的删除面板，隐藏未命名对话。
 - **1.0.x** — 会话菜单里的单条永久删除。
@@ -106,6 +107,7 @@ Host 端只有一个可选字段（`cordis.patch.yml` 里该行的 `config`）�
 - 拒绝的是**正在运行的工作**，不是「热」会话：判断走组合后的 `workspace/session-activity` waterfall（回合、后台任务、子代理、提醒），和官方归档流程同一个 seam；空闲但驻留在内存里的会话照常删除，删除后再复检一次目录，避免延迟写回把日志复活。
 - 正在查看的对话（`retainedBy.mainView`）在弹窗里不可选，避免在打开的正文下面把会话抽走。
 - 日志已不在（只剩投影缓存记录）的对话仍然可删：此时返回 `200` 并带 `logMissing: true`，删除只清理缓存记录；完全无痕迹的 id 返回 `not-found`，正在运行的工作返回 `in-use`。
+- 投影缓存的根路径先问已挂载的 `storage.backend.json` 要 `root`（`--patch` / 便携工作区把它改到盘上也一样准），拿不到才退回 `<DSH_HOME>/storages`。
 - `{ "preview": true }` 只解析目标不写盘，回报 `warm` / `writer` / `activity` 观测值。
 
 ## 结构
