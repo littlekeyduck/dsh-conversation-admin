@@ -36,6 +36,18 @@
       },
       "versions": [
         {
+          "version": "1.1.2",
+          "publishTimestamp": 1796958500,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/littlekeyduck/dsh-conversation-admin",
+            "commit": "8e701932b2f7f38041736bafd9887d7b59014cc7"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2"
+          }
+        },
+        {
           "version": "1.1.1",
           "publishTimestamp": 1796957700,
           "source": {
