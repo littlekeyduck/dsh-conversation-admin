@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-conversation-admin",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "Adds a permanent delete row to the Web sidebar's conversation menu plus a workspace-grouped deletion panel: the shipped GUI can only archive a conversation.",

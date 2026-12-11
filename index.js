@@ -26,6 +26,7 @@
  * does not.
  */
 import { readdir, rm, stat } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -233,13 +234,18 @@ async function plan(ctx, settings, sessionId) {
       body: { error: 'in-use', detail: 'the conversation is still running work', activity: activity.map(entry => entry.kind) },
     }
   }
-  if (snapshot === undefined && units.length === 0 && !warm) {
+  // A conversation can stay in the sidebar with no physical log directory: an
+  // archived row, a blank session that never appended, or a log cleaned up
+  // externally. Its projection-cache record and workspace row still exist, so
+  // refusing here makes an unremovable ghost. Treat a snapshot / cache / warm
+  // session as removable even with no directories: the remove step clears the
+  // cache record and the removal notice drops the row. Only refuse when there
+  // is truly no trace of the session at all.
+  const cacheExists = cacheFiles.some(file => existsSync(file))
+  if (snapshot === undefined && units.length === 0 && !warm && !cacheExists) {
     return { status: 404, facts, body: { error: 'not-found' } }
   }
-  if (units.length === 0) {
-    return { status: 404, facts, body: { error: 'log-missing', detail: 'the conversation has no stored log left' } }
-  }
-  return { status: 200, facts, body: { ok: true, units, cacheFiles } }
+  return { status: 200, facts, body: { ok: true, units, cacheFiles, logMissing: units.length === 0 } }
 }
 
 /**
