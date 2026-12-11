@@ -5,8 +5,8 @@
     "zh": "Littlekeyduck 插件源"
   },
   "description": {
-    "en": "Conversation management for the DSH Web GUI: permanent deletion with a workspace-grouped panel.",
-    "zh": "DSH Web GUI 的对话管理：永久删除，按工作区分组的批量面板。"
+    "en": "Littlekeyduck's DSH plugins in one source: conversation admin and portable workspace.",
+    "zh": "Littlekeyduck 的 DSH 插件集合：对话管理（永久删除 / 批量面板）与移动工作区（便携实例 / 会话迁移）。"
   },
   "plugins": [
     {
@@ -69,6 +69,47 @@
           },
           "engines": {
             "dsh": ">=0.2.1-rc.2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-portable-workspace",
+      "title": {
+        "en": "Portable Workspace",
+        "zh": "移动工作区"
+      },
+      "description": {
+        "en": "Self-contained DSH working state on a removable disk; independent portable instances; unified migration of sessions, plugins and custom models; two-way session migration, backups and recovery.",
+        "zh": "移动盘上的完整 DSH 工作区；独立便携实例；会话/插件/自定义模型一键迁移；双向会话迁移、备份恢复。"
+      },
+      "author": "littlekeyduck",
+      "homepage": "https://github.com/littlekeyduck/dsh-portable-workspace#readme",
+      "repository": {
+        "url": "https://github.com/littlekeyduck/dsh-portable-workspace"
+      },
+      "icon": "https://raw.githubusercontent.com/littlekeyduck/dsh-portable-workspace/main/icon.svg",
+      "metadata": {
+        "keywords": [
+          "dsh",
+          "portable",
+          "workspace",
+          "usb",
+          "session",
+          "migration"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.19",
+          "publishTimestamp": 1796910433,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/littlekeyduck/dsh-portable-workspace",
+            "commit": "062403baef7036936f87f20f0abc9eb4091017f4"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.5"
           }
         }
       ]

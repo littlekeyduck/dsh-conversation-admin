@@ -61,6 +61,51 @@ https://raw.githubusercontent.com/littlekeyduck/dsh-conversation-admin/main/inde
 > https://gcore.jsdelivr.net/gh/littlekeyduck/dsh-conversation-admin@60765dd/index.json
 > ```
 
+### 一个索引放多个插件
+
+索引（format 1）本身就是一个**插件清单**：一个 `index.json` 就是插件市场里的一个「源」，`plugins` 数组里放几个对象，那个源下面就显示几个插件。本仓库的 `plugins[]` 现在有两条（对话管理、移动工作区），所以「Littlekeyduck 插件源」下拉里能看到两个。
+
+一条插件的最小形状：
+
+```json
+{
+  "name": "dsh-portable-workspace",          // 必须是合法 npm 包名，且要和包自己的 name 一致
+  "title":    { "zh": "移动工作区", "en": "Portable Workspace" },
+  "description": { "zh": "…", "en": "…" },
+  "author": "littlekeyduck",
+  "homepage": "https://github.com/…",        // 绝对 URL，可带 #readme
+  "repository": { "url": "https://github.com/littlekeyduck/dsh-portable-workspace" },
+  "icon": "https://raw.githubusercontent.com/littlekeyduck/dsh-portable-workspace/main/icon.svg",
+  "metadata": { "keywords": ["dsh", "portable"] },
+  "versions": [
+    {
+      "version": "0.1.19",                    // 精确 SemVer，升序降序都行，校验器会降序排
+      "publishTimestamp": 1796910433,          // Unix 秒
+      "source": {
+        "type": "git",
+        "url": "https://github.com/littlekeyduck/dsh-portable-workspace",
+        "commit": "062403baef7036936f87f20f0abc9eb4091017f4"   // 40 位小写 hex，必填
+      },
+      "engines": { "dsh": ">=0.2.1-rc.5" }     // SemVer range
+    }
+  ]
+}
+```
+
+几个容易踩的点：
+
+- `icon` 用相对路径时是相对**索引 URL** 解析的，两条插件都写 `icon.svg` 会都指到本仓库的图标；跨仓库就写绝对 `https://`。
+- 同一个插件要升级，是在它自己的 `versions` 里**追加**新条目（旧条目保留，装老版本的人还能装），不是新增一条插件。
+- `name` 必须和包 `package.json` 的 `name` 对得上；装的时候市场拼的是 `git+<source.url>#<commit>`（带 `path` 时追加 `#path:`），**这个名字只用于展示与索引**。
+- 字段校验规则见 `@deepseek-ai/dsh-plugin-market-index`，本地可以先跑一遍再推：
+
+```js
+import { parseMarketIndex } from '@deepseek-ai/dsh-plugin-market-index'
+parseMarketIndex(JSON.parse(text), 'https://raw.githubusercontent.com/.../index.json')
+```
+
+- 想在同一个源里加第三个插件：再往 `plugins[]` 里塞一个对象，推上去，市场里点刷新即可。
+
 ### 方式一：作为 bundle 安装（推荐）
 
 在 DSH 里用插件管理器把本仓库的目录作为 bundle 安装：
