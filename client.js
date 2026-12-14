@@ -66,6 +66,7 @@ window.__ModuleLoader__.load({
       'reason.busy': '正在运行',
       'reason.inUse': '仍在使用中，请稍后再试',
       'reason.missing': '日志已不存在',
+      'reason.locked': '日志文件仍被占用',
       'reason.unknown': '未知错误',
       'error.inUse': '该对话正在运行任务（回合、后台任务、子代理或提醒），先停止后再删除。',
       'error.notFound': '该对话的记录已经不存在了。',
@@ -110,6 +111,7 @@ window.__ModuleLoader__.load({
       'reason.busy': 'still running',
       'reason.inUse': 'still in use, retry later',
       'reason.missing': 'log already gone',
+      'reason.locked': 'log file still locked',
       'reason.unknown': 'unknown error',
       'error.inUse': 'This conversation still runs work (turn, job, subagent, or reminder). Stop it first.',
       'error.notFound': 'This conversation no longer exists.',
@@ -190,6 +192,7 @@ window.__ModuleLoader__.load({
       const code = typeof result?.error === 'string' ? result.error : 'error'
       if (code === 'in-use') return t('reason.busy')
       if (code === 'not-found' || code === 'log-missing') return t('reason.missing')
+      if (code === 'locked') return t('reason.locked')
       return code
     }
 

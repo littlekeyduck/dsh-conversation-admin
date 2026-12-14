@@ -14,15 +14,17 @@
 
 一次删除会同时清掉：
 
-1. 会话在持久化根下的目录 `<root>/<project-key>/<encoded-id>/`（含 `session.v<N>.jsonl.zstd`）；
-2. 投影缓存记录 `<DSH_HOME>/storages/session_projcache/sessions/<id>.json`；
-3. 该会话所有仍可达的子代理后代（同一个会话树）；
-4. 通过 `api-session/removed` 广播，已连接的页面无需刷新即丢掉该行。
+1. 会话在工作区账本里的登记，并写入持久化**归档标记**（官方侧栏默认隐藏已归档行，刷新、重启都不会再出现）；
+2. 会话在持久化根下的目录 `<root>/<project-key>/<encoded-id>/`（含 `session.v<N>.jsonl.zstd`）；
+3. 投影缓存记录 `<DSH_HOME>/storages/session_projcache/sessions/<id>.json`；
+4. 该会话所有仍可达的子代理后代（同一个会话树）；
+5. 通过 `api-session/removed` 广播，已连接的页面无需刷新即丢掉该行。
 
-**不会**动：工作区记录、工作区成员账本、置顶/归档集合、附件、其它任何对话。
+**不会**动：其它对话、附件、置顶集合（归档会顺手清掉该 id 的置顶），以及工作区本身的目录。
 
 ## 更新记录
 
+- **1.1.3** — 修「删掉以后按 F5 又回来」。根因不在磁盘：侧栏列表由 `sessionQuery.listSessions()` 生成，而它把**持久化日志**和 `ctx.sessions.list()` 里的**驻留会话**并起来。一个被打开过的对话会整宿留在内存里（只有持有它 `AgentHandle` 的 owner 才能拆），所以只删文件的话，F5 会从内存里把这行重新建出来。现在删除是两阶段的：先 `workspaceRegistry.archiveSession()` + 逐个 `Workspace.detachSession()` 写下持久化的隐藏标记（官方侧栏的默认过滤器就认它），再删目录与投影缓存；下一次启动时，插件会清掉那些已经没有任何 Session 支撑的标记，不留幽灵 id。顺带把目录删除改成带重试：Windows 上正在写的句柄会让第一遍 `rm` 失败，现在会重试并在结果里回报 `locked`。
 - **1.1.2** — 修投影缓存根路径：原来固定用 `<DSH_HOME>/storages`，可 `storage-json` 的 root 是可以被 profile / `--patch` 改掉的（便携工作区就是改到盘上）。于是删除时既查不到缓存记录（幽灵对话仍被判 `not-found`），也删不到真正的缓存文件（删完重开对话又回来）。现在先向已挂载的 JSON 后端（`storage.backend.json`）要它的 `root`，拿不到才退回 `<DSH_HOME>/storages`。
 - **1.1.1** — 修「幽灵对话」：磁盘日志目录已经不在（归档后清理、空白会话从未落盘、或日志被外部删掉），但侧栏行与投影缓存记录还在时，旧版后端会以 `404 log-missing` 拒绝，于是这条对话永远删不掉。现在只要还留有投影缓存记录 / snapshot / 驻留会话中的任意一种痕迹就判定为**可删除**，删除时照常清理缓存记录并广播 `api-session/removed`；只有完全无痕迹的 id 才返回 `not-found`。响应里新增 `logMissing` 标记（`units` 为空即说明只剩缓存记录）。
 - **1.1.0** — 按工作区分组的删除面板，隐藏未命名对话。
@@ -98,7 +100,8 @@ Host 端只有一个可选字段（`cordis.patch.yml` 里该行的 `config`）�
 ## 安全模型
 
 - 路由位于既有 `/api` 通道内，走浏览器 Cookie 鉴权，仅 owner Peer 可用，响应 `no-store`，只接受 `SESSION_ID_PATTERN` 形状的 id，单次最多 200 个，无路径拼接。
-- 拒绝的是**正在运行的工作**，不是「热」会话：判断走组合后的 `workspace/session-activity` waterfall（回合、后台任务、子代理、提醒），和官方归档流程同一个 seam；空闲但驻留在内存里的会话照常删除，删除后再复检一次目录，避免延迟写回把日志复活。
+- 拒绝的是**正在运行的工作**，不是「热」会话：判断走组合后的 `workspace/session-activity` waterfall（回合、后台任务、子代理、提醒），和官方归档流程同一个 seam；空闲但驻留在内存里的会话照常删除，删除前先用归档标记把它从官方侧栏藏掉，删除后再复检一次目录，避免延迟写回把日志复活。
+- 「藏掉」用的是官方那套持久化归档集合（`workspaceRegistry.archiveSession`）加工作区成员摘除（`Workspace.detachSession`），不是插件自己的私有列表：官方侧栏、搜索、批量面板都读同一个集合。启动时如果发现归档集合里某个 id 既没有日志也不在内存里，就把它摘掉（那是上次删除留下的墓碑）。
 - 正在查看的对话（`retainedBy.mainView`）在弹窗里不可选，避免在打开的正文下面把会话抽走。
 - 日志已不在（只剩投影缓存记录）的对话仍然可删：此时返回 `200` 并带 `logMissing: true`，删除只清理缓存记录；完全无痕迹的 id 返回 `not-found`，正在运行的工作返回 `in-use`。
 - 投影缓存的根路径先问已挂载的 `storage.backend.json` 要 `root`（`--patch` / 便携工作区把它改到盘上也一样准），拿不到才退回 `<DSH_HOME>/storages`。

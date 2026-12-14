@@ -12,10 +12,21 @@
  * the archive path is untouched, and no stored record is rewritten.
  *
  * Removal covers, per Session:
+ *  - the durable hide (`workspaceRegistry.archiveSession` + `Workspace.detachSession`),
  *  - its owned directory under the persistence root (`<project>/<id>/`),
  *  - the persisted projection-cache record (`session_projcache/sessions/<id>.json`),
  *  - reachable durable subagent descendants of the same conversation,
  *  and then announces the removal so a connected page drops the row at once.
+ *
+ * The durable hide is what makes a deletion survive a reload. Bytes alone do
+ * not: the sidebar is built from `sessionQuery.listSessions()`, which unions the
+ * persisted logs with `ctx.sessions.list()` — and a conversation the reader
+ * opened stays in that store for the whole process lifetime, because only the
+ * owner holding its `AgentHandle` may tear it down. Deleting only the files
+ * therefore left a live in-memory record, and F5 rebuilt the row from it. The
+ * registry's archive set is durable and the shipped sidebar hides archived rows
+ * by default, so the row is gone even while the warm entry still exists; a later
+ * start sweeps the tombstone once no Session backs it any more.
  *
  * Refusal is about *work*, not about a warm Session: the GUI keeps a Session it
  * displayed live for a while after the reader switched away, so `ctx.sessions`
@@ -50,6 +61,12 @@ const SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
 /** Upper bound on one request, so a bulk delete stays a bounded operation. */
 const MAX_SELECTION = 200
 
+/** Directory removal attempts: a live Session may hold the log open for a moment. */
+const REMOVE_ATTEMPTS = 4
+
+/** Delay between removal attempts, in milliseconds. */
+const REMOVE_RETRY_MS = 120
+
 /** Required Host services: the authenticated `/api` carrier and Session storage. */
 export const inject = ['connection', 'sessionPersistence', 'sessions']
 
@@ -75,6 +92,41 @@ export function apply(ctx, config = {}) {
     requestBody: 'buffered',
     fetch: () => listChildren(ctx),
   }), 'conversation-admin: children route')
+
+  // A tombstone outlives the bytes it hid. Once no Session backs it — no log on
+  // disk and nothing live in the store — the archive entry is the only trace of
+  // that conversation left, so drop it and leave no ghost id in the registry.
+  ctx.inject(['workspaceRegistry', 'sessionPersistence'], (scope) => {
+    void reclaimTombstones(scope)
+  })
+}
+
+/**
+ * Drop archive entries whose conversation has no log and no live Session.
+ *
+ * Deletion leaves an archive entry behind on purpose: it is the durable hide the
+ * shipped sidebar honours while the warm Session still exists. After a restart
+ * nothing backs that id any more, so keeping it only grows the registry.
+ * @param ctx - plugin context carrying the registry and Session storage.
+ */
+async function reclaimTombstones(ctx) {
+  const registry = ctx.get('workspaceRegistry')
+  if (registry === undefined || typeof registry.unarchiveSession !== 'function') return
+  const archived = Array.isArray(registry.archivedSessionIds) ? registry.archivedSessionIds : []
+  const store = ctx.get('sessions')
+  let reclaimed = 0
+  for (const id of archived.slice(0, MAX_SELECTION)) {
+    if (typeof id !== 'string') continue
+    try {
+      if (typeof store?.get === 'function' && store.get(id) !== undefined) continue
+      if (await readSnapshot(ctx.sessionPersistence, id) !== undefined) continue
+      await registry.unarchiveSession(id)
+      reclaimed += 1
+    } catch (error) {
+      ctx.logger?.debug?.('conversation-admin: tombstone sweep skipped %s: %s', id, describe(error))
+    }
+  }
+  if (reclaimed > 0) ctx.logger?.debug?.('conversation-admin: reclaimed %d tombstone(s)', reclaimed)
 }
 
 /**
@@ -143,8 +195,26 @@ async function respond(ctx, settings, request) {
         results.push({ id, ok: true, ...target.body, facts: target.facts })
         continue
       }
+      // Hide first: the archive entry is the only durable record that this row
+      // must stay gone, and it can only be written while the Session is still
+      // known to the registry (live, or with its log on disk).
+      const hide = await tombstone(ctx, id)
+      if (hide.busy === true) {
+        results.push({ id, ok: false, error: 'in-use', detail: 'the conversation is still running work' })
+        continue
+      }
       const outcome = await remove(target)
-      results.push({ id, ...outcome })
+      // A locked artifact leaves the bytes in place, so the durable hide must not
+      // survive an error the user can still see: restore the row and its account.
+      const restored = outcome.ok === true ? false : await restore(ctx, id, hide)
+      results.push({
+        id,
+        ...outcome,
+        archived: outcome.ok === true ? hide.archived : false,
+        detached: outcome.ok === true ? hide.detached : [],
+        restored,
+        logMissing: target.body.logMissing === true,
+      })
       if (outcome.ok) {
         removed.push(id)
         emitRemoved(ctx, id)
@@ -164,15 +234,122 @@ async function respond(ctx, settings, request) {
 }
 
 /**
+ * Hide one conversation durably before its bytes go: archive it (the shipped
+ * sidebar's default filter drops archived rows, and the archive set survives a
+ * reload) and detach it from every Workspace account so nothing still names it.
+ *
+ * Archiving an id the registry cannot vouch for (a projection-cache-only ghost
+ * with no log and no live Session) rejects with `WorkspaceUnknownSessionError`;
+ * such an id has no row to hide, so the failure is informational.
+ * @param ctx - plugin context carrying the Workspace registry.
+ * @param sessionId - the removed Session identity.
+ * @returns what the durable hide actually did.
+ */
+async function tombstone(ctx, sessionId) {
+  const registry = ctx.get('workspaceRegistry')
+  if (registry === undefined) return { archived: false, detached: [] }
+  let archived = false
+  if (typeof registry.archiveSession === 'function') {
+    try {
+      await registry.archiveSession(sessionId)
+      archived = true
+    } catch (error) {
+      // A session that started running between the plan and this write must not
+      // lose its log: the registry's own activity seam is the final word.
+      if (error instanceof Error && error.name === 'WorkspaceActiveSessionError') {
+        return { archived: false, detached: [], busy: true }
+      }
+      ctx.logger?.debug?.('conversation-admin: archive skipped for %s: %s', sessionId, describe(error))
+    }
+  }
+  const detached = []
+  const owners = []
+  if (typeof registry.list === 'function') {
+    for (const workspace of registry.list()) {
+      if (workspace === undefined || workspace === null || typeof workspace.detachSession !== 'function') continue
+      const member = Array.isArray(workspace.sessionIds) && workspace.sessionIds.includes(sessionId)
+      if (member) owners.push(workspace.id)
+      try {
+        // A no-op when this account never named the id: the entity's own write
+        // path aborts unchanged records instead of rewriting the medium.
+        await workspace.detachSession(sessionId)
+        detached.push(workspace.id)
+      } catch (error) {
+        ctx.logger?.warn?.('conversation-admin: detach failed for %s in %s: %s', sessionId, workspace.id, describe(error))
+      }
+    }
+  }
+  return { archived, detached, owners }
+}
+
+/**
+ * Undo a durable hide whose bytes could not be removed, so the sidebar keeps
+ * showing a conversation that is still on disk.
+ * @param ctx - plugin context carrying the Workspace registry.
+ * @param sessionId - the Session that stayed.
+ * @param hide - the tombstone outcome to undo.
+ * @returns whether anything was restored.
+ */
+async function restore(ctx, sessionId, hide) {
+  const registry = ctx.get('workspaceRegistry')
+  if (registry === undefined) return false
+  let restored = false
+  if (hide.archived === true && typeof registry.unarchiveSession === 'function') {
+    try {
+      await registry.unarchiveSession(sessionId)
+      restored = true
+    } catch (error) {
+      ctx.logger?.warn?.('conversation-admin: unarchive failed for %s: %s', sessionId, describe(error))
+    }
+  }
+  for (const workspaceId of hide.owners ?? []) {
+    const workspace = typeof registry.get === 'function' ? registry.get(workspaceId) : undefined
+    if (workspace === undefined || typeof workspace.attachSession !== 'function') continue
+    try {
+      await workspace.attachSession(sessionId)
+      restored = true
+    } catch (error) {
+      ctx.logger?.warn?.('conversation-admin: re-attach failed for %s in %s: %s', sessionId, workspaceId, describe(error))
+    }
+  }
+  return restored
+}
+
+/**
+ * Remove one session-owned directory, tolerating a handle the live backend has
+ * not released yet: on Windows an open append handle makes the first pass fail,
+ * and a warm Session may also re-materialize the log right after it.
+ * @param dir - absolute directory.
+ * @returns whether the directory is gone.
+ */
+async function removeDir(dir) {
+  for (let attempt = 0; attempt < REMOVE_ATTEMPTS; attempt += 1) {
+    try {
+      await rm(dir, { recursive: true, force: true })
+      return true
+    } catch {
+      if (attempt === REMOVE_ATTEMPTS - 1) return false
+      await new Promise(resolve => setTimeout(resolve, REMOVE_RETRY_MS))
+    }
+  }
+  return false
+}
+
+/**
  * Remove the directories and cache records one resolved plan names.
+ *
+ * The durable hide is already written by {@link tombstone}, so a locked artifact
+ * no longer resurrects the row; it only means the bytes are still there, which
+ * this outcome reports instead of pretending the delete finished.
  * @param target - a successful plan result.
  * @returns the per-Session outcome.
  */
 async function remove(target) {
   const deleted = []
+  const locked = []
   for (const unit of target.body.units) {
-    await rm(unit.dir, { recursive: true, force: true })
-    deleted.push(unit.dir)
+    if (await removeDir(unit.dir)) deleted.push(unit.dir)
+    else locked.push(unit.dir)
   }
   let cacheRecords = 0
   for (const file of target.body.cacheFiles) {
@@ -180,7 +357,8 @@ async function remove(target) {
       await rm(file, { force: true })
       cacheRecords += 1
     } catch {
-      // A missing or locked cache record never fails the session removal.
+      // A missing or locked cache record never fails the session removal: the
+      // archive entry already hides the row, and a stale record is inert.
     }
   }
 
@@ -188,11 +366,14 @@ async function remove(target) {
   // resurrect the log we just removed: re-check once after the tamers settle.
   if (target.facts?.warm === true) {
     await new Promise(resolve => setTimeout(resolve, 150))
-    for (const unit of target.body.units) await rm(unit.dir, { recursive: true, force: true })
+    for (const unit of target.body.units) {
+      if (await removeDir(unit.dir) && !deleted.includes(unit.dir)) deleted.push(unit.dir)
+    }
   }
-
+  const stillLocked = locked.filter(dir => !deleted.includes(dir))
   return {
-    ok: true,
+    ok: stillLocked.length === 0,
+    ...stillLocked.length === 0 ? {} : { error: 'locked', locked: stillLocked },
     directories: deleted,
     cacheRecords,
     writer: target.facts?.writer ?? 'free',
